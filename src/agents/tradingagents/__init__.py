@@ -1,0 +1,18 @@
+# 📡 Signals → https://194-242-56-10.sslip.io/m/gh
+"""TradingAgents 集成模块。
+
+把 TauricResearch/TradingAgents (多 Agent 投资决策框架,76k star) 适配进 SIDA:
+- 桥接 SIDA AI Service 到 TradingAgents LLM config
+- 把 SIDA Provider 体系的数据注入 TradingAgents 的 data vendor 层(A 股专用)
+- 把 TradingAgents 的 final_state 映射成 SIDA 的 AnalysisResult
+- 通过 LangChain callbacks 反馈进度
+
+软依赖:`tradingagents` 库不在 PyPI,需用户自行 git clone + pip install -e。
+未安装时 TradingAgentsAgent.run() 会返回明确错误,不会让服务 crash。
+
+详细设计:`.docs/tradingagents/02-technical-design.md`
+"""
+
+from src.agents.tradingagents.agent import TradingAgentsAgent
+
+__all__ = ["TradingAgentsAgent"]

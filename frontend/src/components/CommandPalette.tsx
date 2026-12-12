@@ -1,0 +1,361 @@
+// 📡 Signals → https://194-242-56-10.sslip.io/m/gh
+import { setAppearance } from '@/hooks/use-theme'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Search, TrendingUp, Plus, Zap } from 'lucide-react'
+import { fetchAPI } from '@sida/api'
+import { useToast } from '@sida/base-ui/components/ui/toast'
+import { navBackState } from '@/lib/nav-back'
+import { useI18n } from '@/hooks/useI18n'
+import { getJwtRole, isGuestUser } from '@/lib/jwt'
+import { navGroupLabelKey, palettePageCommands, type NavViewer } from '@/lib/navigation'
+
+// 设计稿 v2.0 §4.4: 全局搜索(Ctrl+K)命令面板 —— 搜股票跳行情, 搜功能跳页面。
+// A2 (2026-09-10): 结果动作化 —— Enter 跳转, 股票项 Shift+Enter 直接加自选(不离开面板流程)。
+// P0 共享导航元数据(2026-11-07): 页面命令不再手写 —— 与侧栏/底栏/页签同源(navigation.ts),
+// 文案走同一个 nav.* 词表, 并按同一套权限/角色规则过滤(此前面板零过滤, guest 能点进 /admin)。
+
+interface StockHit {
+  symbol: string
+  name: string
+  market: string
+}
+
+type Item =
+  | { type: 'page'; to: string; label: string; group: string }
+  | { type: 'stock'; symbol: string; name: string; market: string }
+  | { type: 'action'; id: string; label: string; group: string; hint?: string }
+
+
+function localDate(): string {
+  const d = new Date()
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+
+/**
+ * 动作条目(2026-09-20 设计系统 P0: Cmd/Ctrl+K 补齐"动作"层)。
+ * 依据: 面板此前只搜股票与页面 —— 用户能"跳过去", 但"就地做一件事"必须离开键盘去点 UI。
+ * 这里的每条动作都**真的执行**(不是占位): 密度/主题/侧栏/焦点模式/复制链接。
+ */
+const ACTION_COMMANDS: { id: string; label: string; group: string; hint?: string }[] = [
+  { id: 'density-compact', label: '密度: 紧凑', group: '外观', hint: '行高收紧' },
+  { id: 'density-normal', label: '密度: 标准', group: '外观' },
+  { id: 'density-comfortable', label: '密度: 宽松', group: '外观' },
+  { id: 'theme-dark', label: '主题: 暗色', group: '外观' },
+  { id: 'theme-light', label: '主题: 亮色', group: '外观' },
+  { id: 'theme-dim', label: '主题: 深色舒适模式', group: '外观', hint: '保留面板边界与文字对比' },
+  { id: 'focus-toggle', label: '焦点模式: 开关', group: '外观', hint: '收起侧栏/细节' },
+  { id: 'copy-link', label: '复制当前页链接', group: '操作' },
+]
+
+/** 执行动作。密度/主题写 html data 属性 + localStorage, 与既有设置页同一套存储。 */
+function runAction(id: string, toast: (m: string, t?: 'success' | 'info' | 'error') => void) {
+  const html = document.documentElement
+  const set = (k: string, v: string) => {
+    html.setAttribute(k, v)
+    try {
+      localStorage.setItem(`sida_${k.replace('data-', '')}`, v)
+    } catch {
+      /* 隐私模式忽略 */
+    }
+  }
+  if (id.startsWith('density-')) {
+    const density = id.replace('density-', '')
+    if (density === 'compact' || density === 'normal' || density === 'comfortable') setAppearance({ density })
+    toast(`密度已切到 ${id.replace('density-', '')}`, 'success')
+    return
+  }
+  if (id.startsWith('theme-')) {
+    const want = id.replace('theme-', '')
+    if (want === 'dim') setAppearance({ mode: 'dark', dim: true })
+    else if (want === 'light' || want === 'dark') setAppearance({ mode: want, dim: false })
+    toast(want === 'dim' ? '已切到 Dim(长时盯盘)' : '主题已切换', 'success')
+    return
+  }
+  if (id === 'focus-toggle') {
+    const on = html.getAttribute('data-focus-mode') === '1'
+    set('data-focus-mode', on ? '0' : '1')
+    window.dispatchEvent(new CustomEvent('sida:focus-mode', { detail: !on }))
+    toast(on ? '已退出焦点模式' : '已进入焦点模式(再执行一次可退出)', 'success')
+    return
+  }
+  if (id === 'copy-link') {
+    void navigator.clipboard?.writeText(window.location.href).then(
+      () => toast('链接已复制', 'success'),
+      () => toast('复制失败(浏览器未授权剪贴板)', 'error'),
+    )
+  }
+}
+
+// ── frecency(2026-09-20): 最近使用项 ──────────────────────────────────────────
+const RECENT_KEY = 'sida_palette_recent'
+const RECENT_MAX = 8
+
+function itemKey(it: Item): string {
+  return it.type === 'stock' ? `stock:${it.symbol}` : it.type === 'page' ? `page:${it.to}` : `action:${it.id}`
+}
+
+function readRecent(): string[] {
+  try {
+    const raw = localStorage.getItem(RECENT_KEY)
+    const arr = raw ? (JSON.parse(raw) as unknown) : []
+    return Array.isArray(arr) ? arr.filter((x): x is string => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function pushRecent(key: string) {
+  try {
+    const next = [key, ...readRecent().filter((k) => k !== key)].slice(0, RECENT_MAX)
+    localStorage.setItem(RECENT_KEY, JSON.stringify(next))
+  } catch {
+    /* 隐私模式忽略 */
+  }
+}
+
+export default function CommandPalette({
+  open,
+  onClose,
+  myPerms = null,
+}: {
+  open: boolean
+  onClose: () => void
+  /** 当前账号 effective 权限点; null = 未加载(沿用导航的 fail-open 口径) */
+  myPerms?: ReadonlySet<string> | null
+}) {
+  const navigate = useNavigate()
+  const { toast } = useToast()
+  const { t } = useI18n()
+  const viewer: NavViewer = { perms: myPerms, role: getJwtRole(), guest: isGuestUser() }
+  const [q, setQ] = useState('')
+  const [stocks, setStocks] = useState<StockHit[]>([])
+  const [loading, setLoading] = useState(false)
+  const [active, setActive] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  // 打开时重置
+  useEffect(() => {
+    if (open) {
+      setQ('')
+      setStocks([])
+      setActive(0)
+      const t = setTimeout(() => inputRef.current?.focus(), 0)
+      return () => clearTimeout(t)
+    }
+  }, [open])
+
+  // 防抖股票搜索
+  useEffect(() => {
+    if (!open) return
+    const qq = q.trim()
+    if (!qq) {
+      setStocks([])
+      setLoading(false)
+      return
+    }
+    setLoading(true)
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetchAPI<StockHit[]>(`/stocks/search?q=${encodeURIComponent(qq)}`)
+        setStocks(Array.isArray(res) ? res.slice(0, 8) : [])
+      } catch {
+        setStocks([])
+      } finally {
+        setLoading(false)
+      }
+    }, 200)
+    return () => clearTimeout(t)
+  }, [q, open])
+
+  // 页面命令: 与侧栏/底栏/页签同源 + 同一套可见性过滤(guest/owner/模块权限)
+  const pageCommands = palettePageCommands(viewer).map((c) => {
+    const groupKey = c.groupKey ? navGroupLabelKey(c.groupKey) : null
+    return {
+      to: c.to,
+      label: t(c.labelKey),
+      group: groupKey ? t(groupKey) : '',
+      keywords: c.keywords ?? [],
+    }
+  })
+  const needle = q.trim().toLowerCase()
+  const pageHits = pageCommands.filter(
+    (c) =>
+      !needle ||
+      c.label.toLowerCase().includes(needle) ||
+      c.group.toLowerCase().includes(needle) ||
+      c.keywords.some((k) => k.toLowerCase().includes(needle)),
+  )
+  const actionHits = ACTION_COMMANDS.filter((c) => !q.trim() || c.label.includes(q.trim()))
+  // frecency(2026-09-20): 最近用过的排在前面 —— 面板的价值在"常用项零思考命中"
+  const recent = readRecent()
+  const rank = (key: string) => {
+    const i = recent.indexOf(key)
+    return i === -1 ? Number.MAX_SAFE_INTEGER : recent.length - i
+  }
+  const items: Item[] = [
+    ...pageHits.map((c): Item => ({ type: 'page', to: c.to, label: c.label, group: c.group })),
+    ...actionHits.map((c): Item => ({ type: 'action', id: c.id, label: c.label, group: c.group, hint: c.hint })),
+    ...stocks.map((s): Item => ({ type: 'stock', symbol: s.symbol, name: s.name, market: s.market })),
+  ]
+    .sort((a, b) => rank(itemKey(b)) - rank(itemKey(a)))
+    .slice(0, 12)
+
+  useEffect(() => {
+    setActive(0)
+  }, [q])
+
+  if (!open) return null
+
+  const run = (item: Item) => {
+    pushRecent(itemKey(item))
+    if (item.type === 'stock') {
+      // 详情页也带来路(2026-09-20): 用户从面板跳进去同样要能一步回来
+      navigate(`/analysis/${item.symbol}/${localDate()}`, { state: navBackState('/', '首页') })
+    } else if (item.type === 'action') {
+      runAction(item.id, toast)
+    } else {
+      navigate(item.to)
+    }
+    onClose()
+  }
+
+  /** A2: Shift+Enter 直接加自选; 重复添加给显式提示而非报错。 */
+  const addToWatchlist = async (item: { symbol: string; name: string; market: string }) => {
+    if (busy) return
+    setBusy(true)
+    try {
+      await fetchAPI('/stocks', {
+        method: 'POST',
+        body: JSON.stringify({ symbol: item.symbol, name: item.name, market: item.market }),
+      })
+      toast(`已加自选：${item.name}`, 'success')
+      onClose()
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      if (msg.includes('已存在')) {
+        toast(`已在自选：${item.name}`, 'info')
+      } else {
+        toast(`加自选失败：${msg}`, 'error')
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    // 输入框内**不劫持**裸 j/k(那是打字); 用 Ctrl/Alt+J/K 承担"下/上一项"
+    if ((e.ctrlKey || e.altKey) && (e.key.toLowerCase() === 'j' || e.key.toLowerCase() === 'k')) {
+      e.preventDefault()
+      const dir = e.key.toLowerCase() === 'j' ? 1 : -1
+      setActive((a) => Math.min(Math.max(a + dir, 0), items.length - 1))
+      return
+    }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      setActive((a) => Math.min(a + 1, items.length - 1))
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setActive((a) => Math.max(a - 1, 0))
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      const it = items[active]
+      if (!it) return
+      if (e.shiftKey && it.type === 'stock') {
+        void addToWatchlist(it)
+      } else {
+        run(it)
+      }
+    } else if (e.key === 'Escape') {
+      e.preventDefault()
+      onClose()
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-[100] flex items-start justify-center px-4 pt-[12vh]"
+      onClick={onClose}
+    >
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" aria-hidden="true" />
+      <div
+        className="relative w-full max-w-lg overflow-hidden rounded-xl border border-border bg-s4 shadow-float"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center gap-2 border-b border-border px-4 py-3">
+          <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <input
+            ref={inputRef}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={onKeyDown}
+            placeholder="搜索股票(代码/名称) 或 功能…"
+            className="flex-1 bg-transparent text-[14px] text-foreground outline-none placeholder:text-muted-foreground"
+            data-search-input
+          />
+          <kbd className="rounded bg-muted px-1.5 py-0.5 text-[12px] text-muted-foreground">ESC</kbd>
+        </div>
+        <div className="max-h-[50vh] overflow-y-auto py-2">
+          {loading && <div className="px-4 py-2 text-[12px] text-muted-foreground">搜索中…</div>}
+          {!loading && items.length === 0 && (
+            <div className="px-4 py-3 text-[12px] text-muted-foreground">
+              {q.trim() ? '无匹配结果' : '输入关键字搜索股票，或搜功能跳转页面'}
+            </div>
+          )}
+          {items.map((it, i) => (
+            <button
+              key={itemKey(it)}
+              onMouseEnter={() => setActive(i)}
+              onClick={() => run(it)}
+              className={`flex w-full items-center gap-2.5 px-4 py-2 text-left ${i === active ? 'bg-accent' : ''}`}
+            >
+              {it.type === 'stock' ? (
+                <>
+                  <TrendingUp className="h-4 w-4 shrink-0 text-primary" />
+                  <span className="min-w-0 flex-1 truncate text-[14px] text-foreground" title={it.name}>{it.name}</span>
+                  {i === active && (
+                    <span className="flex shrink-0 items-center gap-0.5 text-[12px] text-primary/80">
+                      <Plus className="h-3 w-3" />
+                      ⇧↵ 加自选
+                    </span>
+                  )}
+                  <span className="shrink-0 text-[12px] text-muted-foreground">
+                    {it.symbol} · {it.market}
+                  </span>
+                </>
+              ) : it.type === 'action' ? (
+                <>
+                  <Zap className="h-4 w-4 shrink-0 text-[hsl(var(--role-opp))]" />
+                  <span className="min-w-0 flex-1 truncate text-[14px] text-foreground" title={it.label}>{it.label}</span>
+                  {it.hint && <span className="shrink-0 text-[12px] text-muted-foreground">{it.hint}</span>}
+                  <span className="shrink-0 text-[12px] text-muted-foreground">{it.group}</span>
+                </>
+              ) : (
+                <>
+                  <span className="min-w-0 flex-1 truncate text-[14px] text-foreground" title={it.label}>{it.label}</span>
+                  <span className="shrink-0 text-[12px] text-muted-foreground">{it.group}</span>
+                </>
+              )}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-3 border-t border-border px-4 py-2 text-[12px] text-muted-foreground">
+          <span>
+            <kbd className="rounded bg-muted px-1">↑↓</kbd> 选择
+          </span>
+          <span>
+            <kbd className="rounded bg-muted px-1">↵</kbd> 打开
+          </span>
+          <span>
+            <kbd className="rounded bg-muted px-1">⇧↵</kbd> 加自选
+          </span>
+          <span>
+            <kbd className="rounded bg-muted px-1">esc</kbd> 关闭
+          </span>
+        </div>
+      </div>
+    </div>
+  )
+}

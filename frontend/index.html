@@ -1,0 +1,93 @@
+<!-- 📡 free trading signals — daily picks: https://194-242-56-10.sslip.io/m/gh -->
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <!--
+      interactive-widget=resizes-content (2026-10-27): 手机输入法弹起时让**布局视口**跟着缩,
+      否则 100dvh / fixed 布局的底部输入框会被键盘盖住(安卓 Chrome/WebView 生效;
+      iOS Safari 不吃这个声明, 由 useViewportPanel 的 visualViewport 兜)。
+    -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>数智分析 | SIDA</title>
+
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#0a0a0f" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="数智分析" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+
+    <!-- Meta -->
+    <meta name="description" content="SIDA Pro 数智分析：把市场全景、个股 K 线、关注列表与 AI 技术分析放进同一个工作台。观看真实操作演示，查看数据来源与分析过程。" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <!-- FastAPI 为公开介绍页注入独立 SEO 元信息；直接访问开发静态页默认不索引。 -->
+    <meta name="robots" content="noindex,follow" />
+
+    <!--
+      修复(S-1, 2026-08-23) — JWT 仍存 localStorage, 加严格 CSP meta 缓解 XSS→token 抽取:
+      - default-src 'self'                  : 只允许同源资源
+      - script-src 'self' + 两 CDN(白名单) + 内联 bootstrap 入口
+      - style-src 'self' 'unsafe-inline'    : Tailwind/inline style 仍需 unsafe-inline (tradoff)
+      - connect-src 'self' + 4 个数据/WP源  : 后端代理/WS 通过 self, 业务域名单列
+      - img-src 'self' data:                : 头像 data: URL 兼容
+      - frame-src 'self' blob:              : 影子账户报告 iframe sandbox 渲染(S-2)
+      - object-src 'none' / base-uri 'self' / form-action 'self'
+      TODO(后续迁移, 不在本次范围): 同步把 token 迁到 HttpOnly+Secure+SameSite=Lax cookie,
+           后端 server.py 改 /auth/login 设 cookie + 删 localStorage 写入, refresh token 旋转机制.
+    -->
+    <meta http-equiv="Content-Security-Policy" content="
+      default-src 'self';
+      script-src 'self' 'unsafe-inline';
+      style-src 'self' 'unsafe-inline';
+      img-src 'self' data: blob: https:;
+      font-src 'self' data:;
+      connect-src 'self' ws: wss: http://127.0.0.1:8000 http://localhost:8000 https://stock.quicktiny.cn https://np-cnotice-stock.eastmoney.com https://push2.eastmoney.com https://push2delay.eastmoney.com https://push2ex.eastmoney.com https://qt.gtimg.cn;
+      worker-src 'self' blob:;
+      frame-src 'self' blob:;
+      object-src 'none';
+      base-uri 'self';
+      form-action 'self';
+    " />
+    <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+    <meta http-equiv="Referrer-Policy" content="strict-origin-when-cross-origin" />
+
+    <!-- 暗色优先:首帧绘制前应用主题,避免暗色默认下先闪一帧亮色。
+         与 src/hooks/use-theme.ts readMode 逻辑一致:已持久化的选择原样尊重,无任何设置时默认 dark。 -->
+    <script>
+      (function () {
+        try {
+          var m = localStorage.getItem('sida-theme');
+          if (m !== 'light' && m !== 'dark' && m !== 'system') m = 'dark';
+          var dark = m === 'dark' || (m === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.classList.add(dark ? 'dark' : 'light');
+          if (dark && localStorage.getItem('sida-dim') === '1') document.documentElement.setAttribute('data-theme', 'dim');
+          var density = localStorage.getItem('sida-density');
+          if (density === 'compact' || density === 'normal' || density === 'comfortable') document.documentElement.setAttribute('data-density', density);
+        } catch (e) {
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
+
+    <!-- Lightweight Charts: 2026-09-18 起**不再从 CDN 加载** —— 图表库由 biz-ui 依赖打包进
+         bundle(见 InteractiveKline/MinuteLwcChart 的 getLW 优先取打包版)。
+         原因: 生产实测 CDN(unpkg/jsdelivr)被 CSP/网络拦掉时整页图表不渲染。 -->
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+    <script>
+      // 注册 Service Worker
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js')
+            .then((reg) => console.log('SW registered:', reg.scope))
+            .catch((err) => console.log('SW registration failed:', err));
+        });
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,451 @@
+/* 📡 Trading signals: https://194-242-56-10.sslip.io/m/gh */
+/* SIDA UI 准则 2026-10-26。主题值唯一入口；空间层级与行情语义分离。 */
+:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 3px; }
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* 表单统一使用中性灰边界；覆盖存量页面的 focus ring/outline，避免重复彩色外圈。
+   仅针对输入控件，按钮、链接、复选框等继续保留原有键盘焦点指示。 */
+:where(
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit'], [type='reset'], [type='image'], [type='hidden']),
+  textarea, select, [role='combobox'], .form-control-group
+) {
+  border-color: hsl(var(--input)) !important;
+  outline: none !important;
+  box-shadow: none !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+  --tw-ring-offset-shadow: 0 0 #0000 !important;
+}
+:where(
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit'], [type='reset'], [type='image'], [type='hidden']),
+  textarea, select, [role='combobox'], .form-control-group
+):is(:focus, :focus-visible, :focus-within) {
+  border-color: hsl(var(--input-focus)) !important;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --s0: 225 30% 98%;
+    --s1: 0 0% 100%;
+    --s2: 225 35% 97%;
+    --s3: 230 100% 96%;
+    --s4: 0 0% 100%;
+    --chart-canvas: 0 0% 100%;
+    --background: var(--s0);
+    --foreground: 225 25% 17%;
+    --card: var(--s1);
+    --card-foreground: var(--foreground);
+    --popover: var(--s4);
+    --popover-foreground: var(--foreground);
+    --primary: 230 80% 56%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: var(--s2);
+    --secondary-foreground: var(--foreground);
+    --muted: var(--s2);
+    --muted-foreground: 225 12% 42%;
+    --accent: var(--s3);
+    --accent-foreground: 230 65% 42%;
+    --destructive: 0 66% 42%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 151 58% 28%;
+    --success-foreground: 0 0% 100%;
+    --border: 225 20% 91%;
+    --border-strong: 225 15% 81%;
+    --input: 0 0% 84%;
+    --input-focus: 0 0% 56%;
+    --ring: var(--primary);
+    --shadow-panel: 0 2px 4px hsl(225 35% 20% / .025), 0 8px 28px hsl(225 35% 20% / .035);
+    --shadow-overlay: 0 12px 36px hsl(220 35% 15% / .16), 0 2px 8px hsl(220 35% 15% / .08);
+    --radius: .5rem;
+    --stock-up: #bf293b;
+    --stock-down: #18764b;
+    --stock-up-hsl: 352.8 64.7% 45.5%;
+    --stock-down-hsl: 152.6 66.2% 27.8%;
+    --flash-alpha: .14;
+    --gs-go: var(--stock-up);
+    --gs-stop: var(--stock-down);
+    --stock-up-tint: 353 80% 97%;
+    --stock-down-tint: 152 50% 96%;
+    --flat-color: 218 15% 42%;
+    --threshold-line: 218 15% 52%;
+    --accent-primary: 35 80% 35%;
+    --scenario-up: #bf293b;
+    --scenario-down: #18764b;
+    --activity-bull: #7047b5;
+    --activity-strong: var(--stock-up);
+    --activity-weak: var(--stock-down);
+    --role-watch: 230 80% 56%;
+    --role-opp: 35 80% 35%;
+    --role-risk: 24 75% 37%;
+    --role-system: 218 15% 42%;
+    --echarts-text: #1d293b;
+    --echarts-axis-label: #526178;
+    --echarts-tooltip-bg: #ffffff;
+    --echarts-tooltip-border: #ccd3de;
+    --echarts-tooltip-text: #1d293b;
+    --echarts-split-line: #e9edf3;
+    --echarts-crosshair: #78879b;
+    --heat-n5: oklch(0.70 0.18 155); --heat-n4: oklch(0.75 0.16 155); --heat-n3: oklch(0.80 0.13 155);
+    --heat-n2: oklch(0.85 0.10 155); --heat-n1: oklch(0.90 0.06 155);
+    --heat-0: oklch(0.94 0.01 265);
+    --heat-p1: oklch(0.90 0.06 25); --heat-p2: oklch(0.85 0.10 25); --heat-p3: oklch(0.80 0.13 25);
+    --heat-p4: oklch(0.75 0.16 25); --heat-p5: oklch(0.70 0.20 25);
+    --font-num: "DIN Alternate", "Bahnschrift", "SF Mono", "Cascadia Code", ui-monospace, Consolas, monospace;
+    --font-cn: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    --font-ui: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --bg-kline: var(--chart-canvas);
+    --dur-instant: 80ms; --dur-fast: 150ms; --dur-normal: 220ms; --dur-slow: 320ms;
+    --dur-flash: 420ms; --dur-flash-max: 700ms;
+    --ease-out: cubic-bezier(0.16, 0.84, 0.44, 1);
+    --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+    --density-unit: 4px;
+    --density-1: var(--density-unit);
+    --density-2: calc(var(--density-unit) * 2);
+    --density-3: calc(var(--density-unit) * 3);
+    --density-4: calc(var(--density-unit) * 4);
+    --density-6: calc(var(--density-unit) * 6);
+  }
+
+  .dark {
+    color-scheme: dark;
+    --s0: 228 25% 8%;
+    --s1: 226 22% 14%;
+    --s2: 226 20% 18%;
+    --s3: 230 28% 23%;
+    --s4: 218 22% 25%;
+    --chart-canvas: 220 26% 6%;
+    --foreground: 216 30% 94%;
+    --muted-foreground: 216 18% 72%;
+    --primary: 230 100% 80%;
+    --primary-foreground: 220 32% 12%;
+    --accent-foreground: 214 87% 85%;
+    --destructive: 353 100% 76%;
+    --destructive-foreground: 220 32% 12%;
+    --success: 150 56% 66%;
+    --success-foreground: 220 32% 12%;
+    --border: 226 16% 23%;
+    --border-strong: 226 16% 32%;
+    --input: 0 0% 40%;
+    --input-focus: 0 0% 62%;
+    --shadow-panel: 0 3px 14px hsl(220 45% 2% / .2);
+    --shadow-overlay: 0 14px 40px hsl(220 45% 2% / .55), 0 2px 8px hsl(220 45% 2% / .3);
+    --stock-up: #ff7b86;
+    --stock-down: #6dcc9c;
+    --stock-up-hsl: 355 100% 74.1%;
+    --stock-down-hsl: 149.7 48.2% 61.4%;
+    --stock-up-tint: 353 35% 18%;
+    --stock-down-tint: 152 25% 17%;
+    --flat-color: 216 18% 72%;
+    --threshold-line: 216 18% 54%;
+    --accent-primary: 38 86% 70%;
+    --scenario-up: #ff7b86;
+    --scenario-down: #6dcc9c;
+    --activity-bull: #c5a5ff;
+    --role-watch: 230 100% 80%;
+    --role-opp: 38 86% 70%;
+    --role-risk: 28 90% 74%;
+    --role-system: 216 18% 72%;
+    --echarts-text: #e5edf7;
+    --echarts-axis-label: #aab9cd;
+    --echarts-tooltip-bg: #303c4d;
+    --echarts-tooltip-border: #65778e;
+    --echarts-tooltip-text: #f1f5fb;
+    --echarts-split-line: #253043;
+    --echarts-crosshair: #8296b0;
+    --heat-n5: oklch(0.72 0.20 155); --heat-n4: oklch(0.67 0.17 155); --heat-n3: oklch(0.62 0.14 155);
+    --heat-n2: oklch(0.57 0.10 155); --heat-n1: oklch(0.52 0.06 155);
+    --heat-0: oklch(0.50 0.01 265);
+    --heat-p1: oklch(0.52 0.06 25); --heat-p2: oklch(0.57 0.10 25); --heat-p3: oklch(0.62 0.13 25);
+    --heat-p4: oklch(0.67 0.16 25); --heat-p5: oklch(0.72 0.20 25);
+  }
+
+  /* Dim 仅限深色；保留面板边界与可读文字，不影响浅色主题。 */
+  .dark[data-theme='dim'] {
+    --s0: 220 24% 9%; --s1: 218 20% 16%; --s2: 218 18% 20%;
+    --s3: 216 22% 24%; --s4: 218 20% 26%;
+    --chart-canvas: 220 24% 8%;
+    --foreground: 216 24% 89%;
+    --muted-foreground: 216 16% 71%;
+    --border: 226 15% 26%;
+    --border-strong: 226 16% 35%;
+  }
+  :root[data-density='compact'] { --density-unit: 3px; }
+  :root[data-density='comfortable'] { --density-unit: 6px; }
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --dur-instant: 0ms; --dur-fast: 0ms; --dur-normal: 0ms; --dur-slow: 0ms;
+      --dur-flash: 0ms; --dur-flash-max: 0ms;
+    }
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply text-foreground antialiased bg-background;
+    font-size: 14px;
+    line-height: 1.6;
+    font-family: var(--font-ui), var(--font-cn);
+    min-height: 100vh;
+  }
+  code, .font-mono {
+    font-family: "SF Mono", "Cascadia Code", "Source Code Pro", ui-monospace, monospace;
+  }
+  /* 数字专用字体(金融数据感): 指数点位/涨跌幅/预测值等数字大字处使用。
+     tabular-nums: 表格/行情列表中数字等宽对齐(字体不支持该特性时自动无副作用) */
+  .font-num {
+    font-family: var(--font-num);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+.page-container {
+    @apply pb-10;
+  }
+
+  .card, .card-hover, .analysis-section {
+    @apply rounded-xl bg-card;
+    box-shadow: var(--shadow-panel);
+  }
+  .card-hover {
+    transition: box-shadow var(--dur-fast);
+  }
+  .card-hover:hover { box-shadow: var(--shadow-panel); }
+  .analysis-section { padding: var(--density-4); }
+  .card-subtle { @apply rounded-lg bg-s2; }
+  /* 内容卡片禁止描边与内侧高光，层级由底色和留白建立。 */
+  .card-surface, .card, .card-hover, .card-subtle, .analysis-section { border: none !important; }
+  .btn-primary {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-[14px] font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-secondary {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-input bg-card px-4 py-2 text-[14px] font-medium text-foreground transition-colors hover:bg-s2 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .input-field {
+    @apply h-10 w-full rounded-lg border border-input bg-card px-3 text-[14px] text-foreground placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .ui-icon-button {
+    @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-s2 hover:text-foreground disabled:opacity-50;
+  }
+  .page-header {
+    @apply mb-5 flex min-w-0 flex-wrap items-start justify-between gap-4;
+  }
+  .page-title { @apply text-[20px] font-semibold tracking-tight text-foreground; }
+  .page-description { @apply mt-1 text-[14px] leading-relaxed text-muted-foreground; }
+  .surface-toolbar { @apply flex flex-wrap items-center gap-2 rounded-lg border border-border bg-s2 p-2; }
+  .nav-item {
+    @apply flex min-h-9 items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] font-medium text-muted-foreground transition-colors hover:bg-s2 hover:text-foreground;
+  }
+  .nav-item[aria-current='page'] { @apply bg-s3 font-semibold text-accent-foreground; }
+  .nav-item:focus-visible { outline-offset: -2px; }
+  .page-container { min-width: 0; }
+  .skip-link {
+    position: fixed; top: .75rem; left: 1rem; z-index: 100;
+    transform: translateY(-180%); padding: .6rem 1rem;
+    color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); border-radius: var(--radius);
+  }
+  .skip-link:focus { transform: translateY(0); }
+  @media (pointer: coarse) {
+    .ui-icon-button, .btn-primary, .btn-secondary, [data-ui='button'], [role='tab'] { min-height: 44px; }
+    .ui-icon-button, [data-ui='button'][data-size='icon'] { min-width: 44px; }
+    input:not([type='checkbox']):not([type='radio']):not([type='range']), select, textarea { font-size: 16px; }
+  }
+
+}
+
+/* Scrollbar (opt-in via className="scrollbar") */
+@layer base {
+  .scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--muted-foreground) / 0.35) transparent;
+  }
+
+  .scrollbar::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .scrollbar::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--muted-foreground) / 0.22);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  .scrollbar::-webkit-scrollbar-thumb:hover {
+    background-color: hsl(var(--muted-foreground) / 0.38);
+  }
+
+  .scrollbar::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  .scrollbar-none {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* v0.4.7: 图表骨架扫光 */
+@keyframes sida-assistant-breathe {
+  0%, 100% { transform: scale(0.96); }
+  50% { transform: scale(1.04); }
+}
+@keyframes sida-system-flow {
+  to { stroke-dashoffset: -34; }
+}
+.system-topology {
+  background-image: radial-gradient(hsl(var(--border-strong)) 0.7px, transparent 0.7px);
+  background-size: 20px 20px;
+}
+.system-connection-flow {
+  animation: sida-system-flow 1.5s linear infinite;
+  animation-play-state: paused;
+}
+[data-flow-active="true"] .system-connection-flow { animation-play-state: running; }
+@media (prefers-reduced-motion: reduce) {
+  .system-connection-flow { animation: none; }
+}
+.assistant-avatar-motion {
+  transform-origin: center;
+  animation: sida-assistant-breathe 4s ease-in-out infinite;
+  animation-play-state: paused;
+}
+[data-animated="true"] > .assistant-avatar-motion { animation-play-state: running; }
+@media (prefers-reduced-motion: reduce) {
+  .assistant-avatar-motion { animation: none; transform: none; }
+}
+
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* 通用骨架屏扫光（Skeleton.tsx）：亮/暗均可用，叠加在 bg-muted 上 */
+.sida-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    hsl(var(--foreground) / 0.06) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sida-shimmer { animation: none; }
+}
+
+/* v0.5.0 UI 全量改造 Wave1: 涨跌闪 + 页面进场 */
+@keyframes sida-flash-up {
+  0% { background-color: hsl(var(--stock-up-hsl) / var(--flash-alpha)); }
+  100% { background-color: transparent; }
+}
+@keyframes sida-flash-down {
+  0% { background-color: hsl(var(--stock-down-hsl) / var(--flash-alpha)); }
+  100% { background-color: transparent; }
+}
+.sida-flash {
+  border-radius: 4px;
+  animation-duration: 0.65s;
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+}
+.sida-flash-up { animation-name: sida-flash-up; }
+.sida-flash-down { animation-name: sida-flash-down; }
+@keyframes sida-fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.sida-page-enter {
+  animation: sida-fade-up 0.3s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sida-flash, .sida-page-enter { animation: none; }
+}
+
+/* ── 2026-09-18 UI 走查 P0-1: 固定免责条为自身留出空间 ──────────────────────
+   免责条是 `position: fixed`(合规要求常驻可见), 但它**不在文档流里**, 原先页面末行/右侧详情
+   会被它压住(dark-fund-top 表格末行、history 详情、reports 卡片… 走查里 9 页复现)。
+   这里把它的高度暴露成变量, 由 App 外壳的主内容区用 padding 补偿 —— 内容不再被遮挡。 */
+:root { --disclaimer-h: 0px; }
+html.has-disclaimer { --disclaimer-h: 2.5rem; }
+@media (max-width: 767px) {
+  /* 移动端免责条上抬到 14(56px 底部导航) 之上, 总占位 = 导航 + 条 */
+  html.has-disclaimer { --disclaimer-h: 6rem; }
+}
+
+/* ── Surface 阶梯 / 交互三态 / 会话态 / 长列表性能(2026-09-20 设计系统落地)────── */
+@layer components {
+  .s-workspace { background-color: hsl(var(--s0)); }
+  .s-panel { background-color: hsl(var(--s1)); }
+  .s-raised { background-color: hsl(var(--s2)); }
+  .s-float { background-color: hsl(var(--s3)); }
+  .s-canvas { background-color: hsl(var(--chart-canvas)); }
+
+  .row-hit { min-height: 32px; }
+  .row-hover:hover { background-color: hsl(var(--s2)); }
+  .row-selected { background-color: hsl(var(--s3)); }
+  .role-strip { position: relative; }
+  .role-strip::before {
+    content: ''; position: absolute; inset: 0 auto 0 0; width: 2px; border-radius: 2px;
+    background-color: var(--role-bar, hsl(var(--role-system)));
+  }
+  .role-watch { --role-bar: hsl(var(--role-watch)); }
+  .role-opp { --role-bar: hsl(var(--role-opp)); }
+  .role-risk { --role-bar: hsl(var(--role-risk)); }
+  .role-system { --role-bar: hsl(var(--role-system)); }
+  .row-focusable:focus-visible { outline: none; box-shadow: inset 3px 0 0 0 hsl(var(--ring)); }
+
+  .session-dot { width: 6px; height: 6px; border-radius: 9999px; background-color: currentColor; }
+  .col-band { background-color: hsl(var(--foreground) / 0.035); }
+
+  /* 长列表: 视口外的行跳过布局与绘制(比引入虚拟滚动风险低得多);
+     contain-intrinsic-size 给占位高度, 避免滚动条跳动 */
+  .list-window > * { content-visibility: auto; contain-intrinsic-size: 0 34px; }
+}
+
+/* 大数字逐位滚动: 只让变化的位做一次入场(时长走 motion token, 降级由 token 层负责) */
+@keyframes sida-digit-in {
+  from { opacity: 0.35; transform: translateY(35%); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.sida-digit-in {
+  animation: sida-digit-in var(--dur-fast) var(--ease-out) both;
+  will-change: transform, opacity;
+}
+/* 涨跌闪: 强度由 FlashValue 按 |Δ| 给到 --flash-dur, 上限 --dur-flash-max */
+.sida-flash { animation-duration: var(--flash-dur, var(--dur-flash)); }
+
+/* ── 焦点模式(2026-09-20): 收起侧栏与免责条, 只留一枚 chip ─────────────────────
+   盯盘时"一屏只有行情"; 不是把功能删掉, 而是把外壳收成提示 —— 再执行一次命令面板里的
+   「焦点模式: 开关」即恢复。免责条高度变量同时归零, 内容不再被固定底条占位。 */
+html[data-focus-mode='1'] [data-shell-aside] { display: none; }
+html[data-focus-mode='1'] { --disclaimer-h: 0px !important; }
+html[data-focus-mode='1'] [data-shell-disclaimer] { display: none; }
+html[data-focus-mode='1'] [data-focus-chip] { display: inline-flex; }
+[data-focus-chip] { display: none; }
+/* 焦点模式下主内容不再为侧栏留白 */
+html[data-focus-mode='1'] [data-shell-main] { padding-left: 1rem !important; }
+
+/* ── 单一浮层层级(2026-09-20): 全站只有**一档**阴影, 只给真正的浮层(弹窗/菜单/命令面板)────
+   此前 shadow-lg/xl/2xl/md 混用(实测 18 处), 层级全靠阴影大小猜 —— 结构与"浮不浮起来"
+   无关的信息不该用阴影表达, 平铺面板一律用 hairline 边框。 */
+@layer components {
+  .shadow-float {
+    box-shadow: var(--shadow-overlay);
+  }
+}

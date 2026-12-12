@@ -1,0 +1,4 @@
+{
+  "_note": "2026-10-24 建立(G1 第 1 步)。规则: 每文件 text-[10px] 只减不增; 收敛到 0 的文件从本表删除。 全仓归零后才允许把 FONT_ALLOWED 的 10 移除。本文件由 node scripts/check_ui_rules.mjs --write-font10-baseline 生成, 不许手改数字。",
+  "_total": 0
+}

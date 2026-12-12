@@ -1,0 +1,147 @@
+# 生产 infra-only 编排(2026-08-18)
+# 仅启动 Redis / Prom / Loki / Promtail / Grafana 5 容器
+# 主后端 sida + 预测引擎 forecast 仍由手工 docker run 管理
+#
+# 网络: 全部加入外部网络 sida-net,这样:
+#   - Prometheus 可解析 sida:8000 抓 /metrics
+#   - Loki 可接收 Promtail 日志
+#   - sida 容器未来可通过 REDIS_URL=redis://sida-redis:6379 连 Redis
+#
+# 用法: sudo docker compose -f docker-compose.infra.yml up -d
+# 停:   sudo docker compose -f docker-compose.infra.yml down
+# 日志: sudo docker compose -f docker-compose.infra.yml logs -f
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: sida-redis
+    restart: unless-stopped
+    profiles: ["infra"]
+    # 安全审计 2026-09-15: 加 requirepass(密码从 .env 必读) + 127.0.0.1 绑定,
+    # 与 docker-compose.yml T10 对齐; 原本无密码任意主机可直读全部缓存。
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru",
+              "--requirepass", "${REDIS_PASSWORD:?请在 .env 设置 REDIS_PASSWORD}"]
+    environment:
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - TZ=Asia/Shanghai
+    ports:
+      - "127.0.0.1:6379:6379"   # 只本机,经 SSH 访问; compose 内经 sida-redis:6379 + 密码
+    volumes:
+      - redis_data:/data
+    networks:
+      - sida-net
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    # E7(2026-09-09): 与 docker-compose.yml 同值, 两文件不漂移
+    mem_limit: 320m
+    memswap_limit: 320m
+
+  prometheus:
+    image: prom/prometheus:v2.51.0
+    container_name: sida-prometheus
+    restart: unless-stopped
+    profiles: ["infra"]
+    ports:
+      - "127.0.0.1:9090:9090"   # 只本机,经 SSH 访问
+    volumes:
+      - ./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/prometheus-rules.yml:/etc/prometheus/prometheus-rules.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.retention.time=15d"
+    networks:
+      - sida-net
+    mem_limit: 512m
+    memswap_limit: 512m
+
+  # T11(2026-09-08 审计): 告警通知出口(接收 deploy/alertmanager.yml 路由到 Hermes 企微桥)
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: sida-alertmanager
+    restart: unless-stopped
+    profiles: ["infra"]
+    ports:
+      - "127.0.0.1:9093:9093"
+    volumes:
+      - ./deploy/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
+    command:
+      - "--config.file=/etc/alertmanager/alertmanager.yml"
+      - "--storage.path=/alertmanager"
+    networks:
+      - sida-net
+    mem_limit: 128m
+    memswap_limit: 128m
+
+  loki:
+    image: grafana/loki:2.9.4
+    container_name: sida-loki
+    restart: unless-stopped
+    profiles: ["infra"]
+    ports:
+      - "127.0.0.1:3100:3100"
+    volumes:
+      - ./deploy/loki-config.yml:/etc/loki/local-config.yaml:ro
+      - loki_data:/loki
+    networks:
+      - sida-net
+    mem_limit: 512m
+    memswap_limit: 512m
+
+  promtail:
+    image: grafana/promtail:2.9.4
+    container_name: sida-promtail
+    restart: unless-stopped
+    profiles: ["infra"]
+    volumes:
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./deploy/promtail-config.yml:/etc/promtail/config.yml:ro
+    command: -config.file=/etc/promtail/config.yml
+    networks:
+      - sida-net
+    mem_limit: 192m
+    memswap_limit: 192m
+
+  grafana:
+    image: grafana/grafana:10.4.2
+    container_name: sida-grafana
+    restart: unless-stopped
+    profiles: ["infra"]
+    ports:
+      - "127.0.0.1:35099:3000"
+    environment:
+      # 2026-08-23 Q2: 真实密码不再入仓, 部署时用 env 覆盖(默认 admin 仅本机绑定)
+      - GF_SECURITY_ADMIN_PASSWORD=${GF_ADMIN_PASSWORD:-admin}
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./deploy/grafana-provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      - prometheus
+      - loki
+    networks:
+      - sida-net
+    mem_limit: 512m
+    memswap_limit: 512m
+
+volumes:
+  redis_data:
+    name: sida_redis_data
+  prometheus_data:
+    name: sida_prometheus_data
+  alertmanager_data:
+    name: sida_alertmanager_data
+  loki_data:
+    name: sida_loki_data
+  grafana_data:
+    name: sida_grafana_data
+
+networks:
+  sida-net:
+    external: true
+    name: sida-net

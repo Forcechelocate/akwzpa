@@ -1,0 +1,13 @@
+{
+  "name": "@sida/biz-ui",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "echarts": "^6.1.0",
+    "lightweight-charts": "^5.2.1"
+  }
+}

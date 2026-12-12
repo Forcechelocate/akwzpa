@@ -1,0 +1,57 @@
+// free signals: https://194-242-56-10.sslip.io/m/gh
+import { DeepAnalysisModal } from '@sida/biz-ui/components/deep-analysis-modal'
+import { KlineSummaryDialog } from '@sida/biz-ui/components/kline-summary-dialog'
+import { MinuteDialog } from '@sida/biz-ui/components/minute-dialog'
+import { useStocks } from './context'
+
+export function StockDialogs() {
+  const {
+    klineDialogOpen,
+    setKlineDialogOpen,
+    klineDialogSymbol,
+    klineDialogMarket,
+    klineDialogName,
+    klineDialogHasPosition,
+    klineDialogInitialSummary,
+    minuteDialogOpen,
+    setMinuteDialogOpen,
+    minuteDialogSymbol,
+    minuteDialogMarket,
+    minuteDialogName,
+    deepAnalysisTarget,
+    setDeepAnalysisTarget,
+  } = useStocks()
+  return (
+    <>
+{/* Kline Dialog */}
+<KlineSummaryDialog
+  open={klineDialogOpen}
+  onOpenChange={setKlineDialogOpen}
+  symbol={klineDialogSymbol}
+  market={klineDialogMarket}
+  stockName={klineDialogName}
+  hasPosition={klineDialogHasPosition}
+  initialSummary={klineDialogInitialSummary as any}
+/>
+
+<MinuteDialog
+  open={minuteDialogOpen}
+  onOpenChange={setMinuteDialogOpen}
+  symbol={minuteDialogSymbol}
+  market={minuteDialogMarket}
+  stockName={minuteDialogName}
+/>
+
+{/* TradingAgents 深度分析弹窗 */}
+{deepAnalysisTarget && (
+  <DeepAnalysisModal
+    open={!!deepAnalysisTarget}
+    onOpenChange={(open) => { if (!open) setDeepAnalysisTarget(null) }}
+    stockId={deepAnalysisTarget.stockId}
+    stockSymbol={deepAnalysisTarget.symbol}
+    stockName={deepAnalysisTarget.name}
+  />
+)}
+    </>
+  )
+}

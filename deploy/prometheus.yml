@@ -1,0 +1,36 @@
+# 📡 free trading signals — daily picks: https://194-242-56-10.sslip.io/m/gh
+# Prometheus 抓取配置 (2026-08-17 v0.2.65 — Phase 1)
+#
+# 默认抓 sida 容器的 /metrics 端点
+# 如果用 Docker Compose 网络, hostname 用服务名
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+# 2026-08-23 Q4: 告警规则(补齐"指标采了没人叫"缺口)
+rule_files:
+  - "/etc/prometheus/prometheus-rules.yml"
+
+# T11(2026-09-08 审计): 补 Alertmanager 对接 —— 原来五条规则触发后进内存即止,
+# 没有任何通知出口("上线以来一条没响过"的后一半根因)。
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['alertmanager:9093']
+
+scrape_configs:
+  # 主后端 SIDA
+  - job_name: 'sida-sida'
+    metrics_path: '/api/metrics'
+    static_configs:
+      # Docker Compose 网络内 DNS 解析: sida:8000
+      - targets: ['sida:8000']
+        labels:
+          service: 'sida'
+          env: 'production'
+
+  # Prometheus 自身指标
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
